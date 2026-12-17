@@ -109,7 +109,8 @@ let userCams = store.get('gozcu_user',[]);
 
 // ---------- map ----------
 const map = L.map('map',{preferCanvas:true,worldCopyJump:true}).setView([39,-98],4);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap © CARTO · Kameralar: OpenTrafficCamMap (MIT)',maxZoom:19}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{attribution:'Tiles © Esri · Kameralar: OpenTrafficCamMap (MIT)',maxZoom:16}).addTo(map);
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{maxZoom:16}).addTo(map);
 const cluster = L.markerClusterGroup({chunkedLoading:true,showCoverageOnHover:false,maxClusterRadius:50});
 map.addLayer(cluster);
 const icons=[0,1,2].map(t=>L.divIcon({className:'',html:`<div class="cam-dot ${t==1?'h':t==2?'u':''}"></div>`,iconSize:[9,9]}));
@@ -161,26 +162,30 @@ function openTile(c){
   tiles.set(c.id,t);
   el.querySelector('[data-a=x]').onclick=()=>closeTile(c.id);
   el.querySelector('[data-a=ai]').onclick=e=>{t.ai=!t.ai;e.target.textContent=t.ai?'AI açık':'AI kapalı';if(!t.ai){clearOv(t)}};
-  if(c.type===1) startVideo(t); else startImage(t,true);
+  if(c.type===1) startVideo(t); else startImage(t,0);
   t.timer=setInterval(()=>tick(t),c.type===1?1500:2500);
   log('İzleniyor: '+c.name);
 }
 function closeTile(id){const t=tiles.get(id);if(!t)return;clearInterval(t.timer);clearTimeout(t.imgT);t.hls?.destroy();t.el.remove();tiles.delete(id)}
 function setSt(t,s){t.stEl.textContent=s}
 function bust(u){return u+(u.includes('?')?'&':'?')+'_t='+Date.now()}
-function startImage(t,cors){
+// mode 0: direct with CORS · 1: via wsrv.nl image proxy (adds CORS) · 2: plain view, no AI
+const proxied=u=>'https://wsrv.nl/?url='+encodeURIComponent(bust(u))+'&output=jpg&n=-1';
+function startImage(t,mode){
+  if(mode===undefined) mode=t.mode??0;
   const img=new Image();
-  if(cors) img.crossOrigin='anonymous';
+  if(mode<2) img.crossOrigin='anonymous';
   img.onload=()=>{
     if(!t.src){t.src=img;t.view.prepend(img)} else if(t.src!==img){t.src.replaceWith(img);t.src=img}
-    t.cors=cors;setSt(t,(cors?'● canlı · AI':'● canlı · AI yok (CORS)')+' · '+new Date().toLocaleTimeString('tr-TR'));
-    t.imgT=setTimeout(()=>startImage(t,t.cors),cors?8000:10000);
+    t.mode=mode;t.cors=mode<2;
+    setSt(t,(t.cors?'● canlı · AI':'● canlı · AI yok')+' · '+new Date().toLocaleTimeString('tr-TR'));
+    t.imgT=setTimeout(()=>startImage(t),mode<2?8000:10000);
   };
   img.onerror=()=>{
-    if(cors){startImage(t,false);return}
-    setSt(t,'⚠ görüntü alınamadı, tekrar denenecek');t.imgT=setTimeout(()=>startImage(t,true),20000);
+    if(mode<2){startImage(t,mode+1);return}
+    t.mode=0;setSt(t,'⚠ görüntü alınamadı, tekrar denenecek');t.imgT=setTimeout(()=>startImage(t,0),20000);
   };
-  img.src=bust(t.c.url);
+  img.src=mode===1?proxied(t.c.url):bust(t.c.url);
 }
 function startVideo(t){
   const v=document.createElement('video');v.muted=true;v.playsInline=true;v.autoplay=true;v.crossOrigin='anonymous';
