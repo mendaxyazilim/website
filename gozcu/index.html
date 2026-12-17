@@ -142,7 +142,7 @@ $('#rnd').onclick=()=>{const pool=allCams.filter(c=>!c.user&&c.type===0);for(let
 loadCams();
 
 // ---------- AI (counting only) ----------
-let model=null;
+let model=null,aiBusy=false,lastTick=0;
 cocoSsd.load({base:'lite_mobilenet_v2'}).then(m=>{model=m;$('#aiState').textContent='AI: hazır (COCO-SSD)';$('#aiState').style.color='var(--ok)';log('Yapay zekâ modeli yüklendi. Yalnızca nesne sınıfı sayılır, kimlik çıkarılmaz.','i')}).catch(e=>{$('#aiState').textContent='AI: yüklenemedi';log('Model yüklenemedi: '+e.message,'a')});
 
 // ---------- tiles ----------
@@ -200,13 +200,15 @@ function startVideo(t){
 function clearOv(t){const c=t.ov;c.getContext('2d').clearRect(0,0,c.width,c.height)}
 function srcSize(s){return s.tagName==='VIDEO'?[s.videoWidth,s.videoHeight]:[s.naturalWidth,s.naturalHeight]}
 async function tick(t){
-  if(!model||!t.ai||t.busy||!t.src) return;
+  if(!model||!t.ai||aiBusy||!t.src) return;
+  const slow=window.tf&&tf.getBackend()==='cpu';
+  if(slow&&Date.now()-lastTick<4000) return;
   const [w,h]=srcSize(t.src); if(!w||!h) return;
   if(t.src.tagName==='IMG'&&!t.cors) return;
-  t.busy=true;
+  aiBusy=true;lastTick=Date.now();
   let preds;
-  try{preds=await model.detect(t.src,30,0.35)}catch(e){t.busy=false;t.cors=false;setSt(t,'● canlı · AI yok (CORS)');return}
-  t.busy=false;
+  try{preds=await model.detect(t.src,30,0.35)}catch(e){aiBusy=false;if(t.src.tagName==='IMG'){t.mode=Math.min(2,(t.mode||0)+1);t.cors=false}setSt(t,'● canlı · AI yok');return}
+  aiBusy=false;
   preds=preds.filter(p=>KEEP.has(p.class));
   draw(t,preds,w,h);
   const cnt={};for(const p of preds)cnt[p.class]=(cnt[p.class]||0)+1;
