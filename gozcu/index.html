@@ -143,7 +143,7 @@ loadCams();
 
 // ---------- AI (counting only) ----------
 let model=null,aiBusy=false,lastTick=0;
-cocoSsd.load({base:'lite_mobilenet_v2'}).then(m=>{model=m;$('#aiState').textContent='AI: hazır (COCO-SSD)';$('#aiState').style.color='var(--ok)';log('Yapay zekâ modeli yüklendi. Yalnızca nesne sınıfı sayılır, kimlik çıkarılmaz.','i')}).catch(e=>{$('#aiState').textContent='AI: yüklenemedi';log('Model yüklenemedi: '+e.message,'a')});
+cocoSsd.load({base:'mobilenet_v2'}).then(m=>{model=m;$('#aiState').textContent='AI: hazır (COCO-SSD)';$('#aiState').style.color='var(--ok)';log('Yapay zekâ modeli yüklendi. Yalnızca nesne sınıfı sayılır, kimlik çıkarılmaz.','i')}).catch(e=>{$('#aiState').textContent='AI: yüklenemedi';log('Model yüklenemedi: '+e.message,'a')});
 
 // ---------- tiles ----------
 const tiles=new Map();
@@ -207,7 +207,7 @@ async function tick(t){
   if(t.src.tagName==='IMG'&&!t.cors) return;
   aiBusy=true;lastTick=Date.now();
   let preds;
-  try{preds=await model.detect(t.src,30,0.35)}catch(e){aiBusy=false;if(t.src.tagName==='IMG'){t.mode=Math.min(2,(t.mode||0)+1);t.cors=false}setSt(t,'● canlı · AI yok');return}
+  try{preds=await model.detect(t.src,40,0.25)}catch(e){aiBusy=false;if(t.src.tagName==='IMG'){t.mode=Math.min(2,(t.mode||0)+1);t.cors=false}setSt(t,'● canlı · AI yok');return}
   aiBusy=false;
   preds=preds.filter(p=>KEEP.has(p.class));
   draw(t,preds,w,h);
